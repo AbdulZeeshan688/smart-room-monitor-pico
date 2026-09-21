@@ -1,11 +1,10 @@
-# smart-room-monitor-pico
 # Smart Room Monitor — Raspberry Pi Pico W
 
-A room monitoring system built on a Raspberry Pi Pico W, designed to watch over a baby's or elderly person's room. It tracks temperature, sound, and movement, reacts automatically with a night light and alert buzzer, and sends live notifications to a caregiver's Discord when attention is needed.
+A room monitoring system built on a Raspberry Pi Pico W, designed to watch over a baby's or elderly person's room. It tracks temperature, sound, and movement, reacts automatically with a night light and alert buzzer, sends live notifications to a caregiver's Discord when attention is needed, and shows everything live on a web dashboard.
 
 ## What it does
 
-The Pico W keeps an eye on room temperature and two simulated conditions (sound level and motion, using onboard potentiometers). If the room gets uncomfortable or something happens — crying, or the person getting up — it switches on the right output through a relay and sends a Discord alert straight to the caregiver.
+The Pico W keeps an eye on room temperature and two simulated conditions (sound level and motion, using onboard potentiometers). If the room gets uncomfortable or something happens — crying, or the person getting up — it switches on the right output through a relay and sends a Discord alert straight to the caregiver. A browser-based dashboard shows live readings and lets the caregiver check the room status at a glance.
 
 ## Hardware used
 
@@ -36,7 +35,20 @@ The Pico W keeps an eye on room temperature and two simulated conditions (sound 
 
 ## User interaction
 
-The potentiometers double as manual controls — turning them during a demo simulates crying or movement events, letting the automation respond in real time. Live sensor readings are also printed for visibility while testing.
+Two ways to interact with the system:
+
+- **Physical:** the potentiometers double as manual controls — turning them during a demo simulates crying or movement events, letting the automation respond in real time. Live sensor readings are also printed for visibility while testing.
+- **Web dashboard:** a browser-based dashboard shows live temperature, sound level, and motion readings, along with the current state of the night light and buzzer. The caregiver can check the room's status remotely without needing to be physically present.
+
+## Dashboard
+
+A simple web dashboard displays live data from the Pico W:
+
+- Current temperature, sound level, and motion readings
+- Night light and buzzer status (on/off)
+- Alert history / last triggered event
+
+**How it works:** the Pico W exposes its readings as a small JSON endpoint (e.g. `GET /status`), and the dashboard page fetches this every 1–2 seconds to stay up to date. The dashboard itself is a standalone HTML/CSS/JS page that can be built and tested with sample data first, then connected to the real Pico once both sides are working.
 
 ## Notifications
 
@@ -51,7 +63,7 @@ Time: 22:14
 
 ## Network communication
 
-The Pico W connects to Wi-Fi and communicates with Discord using webhooks over HTTP — no extra server or app required.
+The Pico W connects to Wi-Fi and communicates with Discord using webhooks over HTTP, and serves live sensor data to the dashboard over the same network — no extra server or app required.
 
 ## Anti-spam handling
 
@@ -66,6 +78,11 @@ smart-room-monitor-pico/
 ├── sensors.py            # Temperature + potentiometer reading functions
 ├── outputs.py            # Relay control functions
 ├── discord_alert.py      # Webhook alert logic + anti-spam handling
+├── web_server.py         # Serves live sensor data (/status endpoint) to the dashboard
+├── dashboard/
+│   ├── index.html         # Dashboard page
+│   ├── style.css          # Dashboard styling
+│   └── script.js          # Fetches /status and updates the page live
 └── README.md
 ```
 
@@ -73,9 +90,11 @@ smart-room-monitor-pico/
 
 - [x] Hardware selected and mapped to project requirements
 - [x] Automation logic planned
+- [x] Dashboard added to the plan
 - [ ] Wiring
 - [ ] MicroPython code
 - [ ] Discord webhook integration
+- [ ] Web dashboard (frontend)
 - [ ] Full system test
 
 ## Tools
@@ -83,3 +102,4 @@ smart-room-monitor-pico/
 - **Language:** MicroPython
 - **IDE:** VS Code with the MicroPico extension
 - **Notifications:** Discord Webhooks
+- **Dashboard:** HTML, CSS, JavaScript (polling-based live updates)
