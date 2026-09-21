@@ -83,7 +83,3 @@ smart-room-monitor-pico/
 - **Language:** MicroPython
 - **IDE:** VS Code with the MicroPico extension
 - **Notifications:** Discord Webhooks
-
-## Suggested repo name
-
-`smart-room-monitor-pico`
