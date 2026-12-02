@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/readings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "temperature": "hot",
+      "motion": 5
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 400", () => pm.response.to.have.status(400));
+      pm.test("Explains the errors", () => pm.expect(pm.response.json().errors.length).to.be.above(0));
+    language: text/javascript
+order: 9000

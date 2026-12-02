@@ -1,0 +1,5 @@
+$kind: collection
+description: Tests for the Smart Room Node.js backend. Start the server with npm start, then Run collection.
+variables:
+  baseUrl: http://localhost:3000
+  readingId: "1"

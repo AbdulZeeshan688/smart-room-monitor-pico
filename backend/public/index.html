@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Room Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+      <div>
+        <h1>Smart Room</h1>
+        <p class="sub">Live sensor data from the Raspberry Pi Pico W</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="conn" class="pill pill-wait" role="status"><span class="dot"></span><span id="conn-text">Connecting…</span></span>
+      <span class="updated">Last reading <strong id="last-time">–</strong></span>
+    </div>
+  </header>
+
+  <main>
+    <div id="stale" class="banner" hidden>
+      <span class="banner-icon" aria-hidden="true">!</span>
+      <span id="stale-text">No new data from the Pico.</span>
+    </div>
+
+    <section class="tiles" aria-label="Current values">
+      <article class="tile">
+        <h2>Temperature</h2>
+        <div class="hero"><span id="t-temp">–</span><span class="unit">°C</span></div>
+        <div class="tile-foot">
+          <span id="s-temp" class="status"></span>
+          <span class="muted" id="t-temp-range"></span>
+        </div>
+      </article>
+
+      <article class="tile">
+        <h2>Sound level</h2>
+        <div class="hero"><span id="t-sound">–</span><span class="unit">/ 100</span></div>
+        <div class="meter" aria-hidden="true"><div id="m-sound" class="meter-fill"></div><div id="m-limit" class="meter-limit"></div></div>
+        <div class="tile-foot">
+          <span id="s-sound" class="status"></span>
+          <span class="muted">limit <span id="t-sound-limit"></span></span>
+        </div>
+      </article>
+
+      <article class="tile">
+        <h2>Motion</h2>
+        <div class="hero hero-word" id="t-motion">–</div>
+        <div class="tile-foot">
+          <span id="s-motion" class="status"></span>
+          <span class="muted" id="t-motion-count"></span>
+        </div>
+      </article>
+
+      <article class="tile">
+        <h2>Readings</h2>
+        <div class="hero"><span id="t-count">–</span></div>
+        <div class="tile-foot">
+          <span class="muted" id="t-room">–</span>
+          <span class="muted">Pico sends every 10 s</span>
+        </div>
+      </article>
+    </section>
+
+    <div class="filters" role="group" aria-label="Time range">
+      <span class="filters-label">Show</span>
+      <button data-range="900" aria-pressed="false">15 min</button>
+      <button data-range="3600" aria-pressed="true">1 hour</button>
+      <button data-range="21600" aria-pressed="false">6 hours</button>
+      <button data-range="0" aria-pressed="false">All</button>
+    </div>
+
+    <section class="charts">
+      <article class="card">
+        <header class="card-head"><h2>Temperature over time</h2><span class="muted">°C</span></header>
+        <div class="chart-box"><canvas id="c-temp" aria-label="Temperature over time"></canvas></div>
+      </article>
+      <article class="card">
+        <header class="card-head"><h2>Sound level over time</h2><span class="muted">0–100, dashed line = alarm limit</span></header>
+        <div class="chart-box"><canvas id="c-sound" aria-label="Sound level over time"></canvas></div>
+      </article>
+      <article class="card card-wide">
+        <header class="card-head"><h2>Motion timeline</h2><span class="muted">each bar = motion seen in that reading</span></header>
+        <div class="chart-box chart-short"><canvas id="c-motion" aria-label="Motion timeline"></canvas></div>
+      </article>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><h2>Latest readings</h2><span class="muted">from the SQLite database</span></header>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Time</th><th class="num">Temp °C</th><th class="num">Sound</th><th>Motion</th><th>Room</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="6" class="empty">Waiting for data…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">Pico W → POST /api/readings → Express + SQLite → WebSocket → this dashboard</footer>
+
+  <script src="/vendor/chart.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

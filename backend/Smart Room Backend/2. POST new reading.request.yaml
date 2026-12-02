@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/readings"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "temperature": 22.4,
+      "sound": 14,
+      "motion": 0,
+      "room": "living room"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 201", () => pm.response.to.have.status(201));
+      const r = pm.response.json();
+      pm.test("Has an id", () => pm.expect(r.id).to.be.a("number"));
+      pm.test("Saved temperature", () => pm.expect(r.temperature).to.eql(22.4));
+      pm.collectionVariables.set("readingId", r.id);
+    language: text/javascript
+order: 2000

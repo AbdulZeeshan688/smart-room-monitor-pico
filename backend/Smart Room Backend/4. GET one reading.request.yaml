@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/readings/{{readingId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status is 200", () => pm.response.to.have.status(200));
+      pm.test("Right id", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get("readingId"))));
+    language: text/javascript
+order: 4000

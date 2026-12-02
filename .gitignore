@@ -1,0 +1,23 @@
+# Private settings (Wi-Fi password, ThingSpeak key, Discord webhook)
+secrets.py
+
+# Old Pico files (contain an old Wi-Fi password)
+old_pico_files/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Mac system files
+.DS_Store
+
+# Compiled C++ program and debug files
+helloworld
+*.dSYM/
+
+# Link to the Pico extension's files on this Mac
+.vscode/Pico-W-Stub
+
+# Node.js backend
+backend/node_modules/
+backend/*.db

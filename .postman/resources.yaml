@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: b558dba7-1482-417c-8fd9-1a45cb8c524d
+
+localResources:
+  collections:
+    - ../backend/Smart Room Backend
