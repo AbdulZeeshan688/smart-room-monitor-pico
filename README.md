@@ -1,176 +1,142 @@
 # Smart Room Monitor
 
-**Raspberry Pi Pico W · MicroPython · Node.js · Express · SQLite · WebSocket**
+Raspberry Pi Pico W, MicroPython, Node.js, Express, SQLite and WebSocket.
 
-A full IoT pipeline. A Raspberry Pi Pico W reads **real temperature, motion and sound**, shows them on a TFT screen and sends alerts to Discord. Every 10 seconds it posts the readings to my own **Node.js + Express backend**, which saves them in **SQLite** and pushes them over a **WebSocket** to a live dashboard.
+This project monitors a room with a Raspberry Pi Pico W. The Pico reads the temperature, motion and sound level, shows them on a small TFT screen and sends alerts to Discord. Every 10 seconds it posts the readings to my own Node.js backend, which stores them in SQLite and sends them over a WebSocket to a dashboard that updates live in the browser.
 
-> 🎥 **Demo video:** _coming soon (link will be added here)_
-<!-- Replace the line above with:  > 🎥 **Demo video:** [Watch the full demo](https://YOUR-VIDEO-LINK) -->
+Demo video: coming soon
+<!-- Replace the line above with:  Demo video: [Watch the demo](https://YOUR-VIDEO-LINK) -->
 
 ![Smart Room dashboard](docs/dashboard-light.png)
 
----
-
-## Contents
-- [Features](#features)
-- [How it works](#how-it-works)
-- [Tech stack](#tech-stack)
-- [Hardware and wiring](#hardware-and-wiring)
-- [Project structure](#project-structure)
-- [Getting started](#getting-started)
-- [REST API](#rest-api)
-- [Database](#database)
-- [Real-time updates (WebSocket)](#real-time-updates-websocket)
-- [Testing with Postman](#testing-with-postman)
-- [Security](#security)
-- [Why MicroPython (and C++ next)](#why-micropython-and-c-next)
-- [Known limitations](#known-limitations)
-- [Roadmap](#roadmap)
-
----
-
 ## Features
 
-**Hardware (Pico W)**
-- 🌡️ **Temperature** from the Pico's built-in sensor (average of 10 readings)
-- 🚶 **Motion** from a PIR sensor
-- 🔊 **Sound level** from an analog microphone module (0–100)
-- 🖥️ **TFT colour screen** with live values, alarm state and Wi-Fi status
-- 🚨 **Automatic alerts** to **Discord** when it is too hot, too loud, or motion is detected, with cooldowns so the channel is not spammed
-- ☁️ Cloud copy of the data on **ThingSpeak**
-- 🌐 Small built-in web page on the Pico for changing the limits
+Pico W:
+- Temperature from the Pico's built-in sensor (average of 10 readings)
+- Motion from a PIR sensor
+- Sound level from an analog microphone module, scaled to 0-100
+- TFT screen with the current values, alarm state and Wi-Fi status
+- Discord alerts when it is too hot, too loud or when motion is detected, with a cooldown between alerts
+- Data also sent to ThingSpeak every 30 seconds
+- A small web page on the Pico where the limits can be changed
 
-**Backend (Node.js)**
-- REST API with **GET, POST, PUT, PATCH and DELETE**
-- **SQLite** database, created automatically on start
-- **Input validation**: wrong data gets `400` with a clear message
-- **Parameterised SQL** against SQL injection
-- **WebSocket** that pushes every change to the dashboard instantly
+Backend:
+- REST API with GET, POST, PUT, PATCH and DELETE
+- SQLite database, the table is created when the server starts
+- Input validation, wrong data returns 400 with an error message
+- Parameterised SQL queries to prevent SQL injection
+- WebSocket that sends every new or changed reading to the dashboard
 
-**Frontend (dashboard)**
-- Live cards for temperature, sound, motion and reading count
-- Charts for temperature, sound (with alarm limit) and a motion timeline, with hover tooltips
-- Time range filter (15 min / 1 h / 6 h / all)
-- Latest readings table, where new rows flash in
-- Warning when the Pico stops sending
-- Light and dark mode, works on phones
+Dashboard:
+- Current temperature, sound level, motion and number of readings
+- Charts for temperature and sound, and a motion timeline
+- Time range filter (15 min, 1 hour, 6 hours, all)
+- Table with the latest readings
+- Warning when the Pico has stopped sending data
+- Light and dark mode, also works on a phone
 
-<details>
-<summary>Dark mode screenshot</summary>
+Dark mode:
 
 ![Dashboard in dark mode](docs/dashboard-dark.png)
-</details>
-
----
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    subgraph HW["Hardware: Pico W (MicroPython)"]
-        S1["PIR motion · GP20"] --> P["main.py"]
-        S2["Sound sensor · GP26"] --> P
-        S3["Temperature · ADC 4"] --> P
+    subgraph HW["Pico W (MicroPython)"]
+        S1["PIR motion, GP20"] --> P["main.py"]
+        S2["Sound sensor, GP26"] --> P
+        S3["Temperature, ADC 4"] --> P
         P --> TFT["TFT screen"]
     end
 
-    P -- "HTTP POST /api/readings<br/>JSON every 10 s" --> API
+    P -- "POST /api/readings every 10 s" --> API
 
-    subgraph BE["Backend: Node.js + Express"]
-        API["server.js<br/>validation + routes"] -- "INSERT (?)" --> DB[("SQLite<br/>smartroom.db")]
+    subgraph BE["Backend (Node.js + Express)"]
+        API["server.js"] -- "INSERT" --> DB[("SQLite")]
         API -- "broadcast" --> WS["WebSocket /ws"]
     end
 
-    WS -- "reading:new (instant push)" --> FE["Dashboard<br/>(Chrome)"]
-    FE -- "GET /api/readings<br/>(history on load)" --> API
-    PM["Postman"] -- "tests" --> API
+    WS -- "new reading" --> FE["Dashboard"]
+    FE -- "GET /api/readings" --> API
 
-    P -- "HTTPS alerts" --> DC["Discord"]
-    P -- "HTTPS every 30 s" --> TS["ThingSpeak"]
+    P -- "alerts" --> DC["Discord"]
+    P -- "every 30 s" --> TS["ThingSpeak"]
 ```
 
-**The life of one reading (about 10 seconds):**
-
-1. The Pico reads the sensors many times per second and keeps the loudest sound and any motion.
-2. Every 2 s it updates the TFT screen and checks the limits. On an alarm it sends a Discord message.
-3. Every 10 s it sends `POST /api/readings` with JSON to the backend.
-4. Express validates the data and saves it in SQLite with a parameterised `INSERT`.
-5. The backend answers `201 Created` and **broadcasts** the reading over the WebSocket.
-6. Every open dashboard updates its cards, charts and table **instantly**, with no refresh.
-
----
+1. The Pico reads the sensors several times per second and remembers the loudest sound and any motion.
+2. Every 2 seconds it updates the screen and checks the limits. If a limit is crossed it sends a Discord message.
+3. Every 10 seconds it sends the reading as JSON to `POST /api/readings`.
+4. The backend checks the data and saves it in SQLite.
+5. The backend replies with 201 and sends the new reading to all open dashboards over the WebSocket.
+6. The dashboard updates without reloading the page.
 
 ## Tech stack
 
-| Layer | Language | Tools | Runs on |
+| Part | Language | Libraries / tools | Runs on |
 |---|---|---|---|
-| Hardware | **MicroPython** | `machine` (Pin, ADC, SPI), `network`, `urequests` | Raspberry Pi Pico W |
-| Backend | **JavaScript** (Node.js 24) | **Express 4**, **ws** (WebSocket) | Laptop, port 3000 |
-| Database | **SQL** | **SQLite** via Node's built-in `node:sqlite` | Laptop (one file) |
-| Frontend | **HTML, CSS, JavaScript** | **Chart.js**, WebSocket API | Browser |
-| Testing | JavaScript test scripts | **Postman** | Laptop |
-| Cloud | — | **Discord** webhook, **ThingSpeak** | Internet |
-
----
+| Hardware | MicroPython | machine, network, urequests | Raspberry Pi Pico W |
+| Backend | JavaScript (Node.js 24) | Express 4, ws | Laptop, port 3000 |
+| Database | SQL | SQLite (node:sqlite, built into Node) | Laptop |
+| Frontend | HTML, CSS, JavaScript | Chart.js | Browser |
+| Testing | | Postman | Laptop |
+| Cloud | | Discord webhook, ThingSpeak | Internet |
 
 ## Hardware and wiring
 
-Built on a **Joy-IT RB-P-XPLR** explorer board with a Raspberry Pi Pico W.
+The Pico W sits on a Joy-IT RB-P-XPLR explorer board.
 
 | Part | Pico pin | Notes |
 |---|---|---|
-| PIR motion sensor (Mini PIR) | **GP20** (signal), 5V, GND | Output is 1 on motion, 0 otherwise |
-| Sound sensor | **GP26** (analog, ADC 0), **3V3**, GND | Use 3.3 V, since the Pico's analog pins only handle 3.3 V |
-| Temperature | internal (ADC 4) | Built into the RP2040 chip |
-| TFT screen (ST7735, 128×160) | BL GP2, DC GP3, RES GP6, CS GP17, SCK GP18, MOSI GP19 | Board's **TFT switch must be ON** |
-| Onboard LED | `"LED"` | On = Wi-Fi connected |
-
----
+| PIR motion sensor (Mini PIR) | GP20 (signal), 5V, GND | 1 when there is motion, 0 otherwise |
+| Sound sensor | GP26 (ADC 0), 3V3, GND | Use 3.3 V, the analog pins can't take 5 V |
+| Temperature | internal, ADC 4 | Built into the RP2040 |
+| TFT screen (ST7735, 128x160) | BL GP2, DC GP3, RES GP6, CS GP17, SCK GP18, MOSI GP19 | The TFT switch on the board must be ON |
+| Onboard LED | "LED" | On when Wi-Fi is connected |
 
 ## Project structure
 
 ```
 .
-├── main.py                 # Pico: sensors, decisions, screen, Discord, ThingSpeak, POST to backend
-├── st7735.py               # Pico: TFT screen driver
-├── secrets.example.py      # Template for secrets.py (Wi-Fi, keys, backend URL)
+├── main.py                 Pico program: sensors, screen, alerts, sending data
+├── st7735.py               Driver for the TFT screen
+├── secrets.example.py      Template for secrets.py
 ├── backend/
-│   ├── server.js           # Express REST API + WebSocket + serves the dashboard
-│   ├── db.js               # SQLite connection + CREATE TABLE
-│   ├── package.json        # Dependencies and npm scripts
-│   ├── public/             # Frontend dashboard
-│   │   ├── index.html
-│   │   ├── styles.css
-│   │   └── app.js
-│   └── Smart Room Backend/ # Postman collection (9 requests, 18 tests)
-├── docs/                   # Screenshots for this README
-├── HOW-TO-START.md         # Step-by-step start-up and troubleshooting guide
-└── .gitignore              # Keeps secrets.py, the database and node_modules out of Git
+│   ├── server.js           Express API, WebSocket, serves the dashboard
+│   ├── db.js               SQLite connection and table
+│   ├── package.json
+│   ├── public/             Dashboard (index.html, styles.css, app.js)
+│   └── Smart Room Backend/ Postman collection
+├── docs/                   Screenshots
+└── HOW-TO-START.md         Start-up steps and troubleshooting
 ```
-
----
 
 ## Getting started
 
-### Requirements
-- Raspberry Pi Pico W with **MicroPython** (tested on 1.24)
-- **Node.js 22.13+** (tested on 24), which includes `node:sqlite`
-- Python 3 with `mpremote` (`python3 -m pip install --user mpremote`)
-- A **2.4 GHz** Wi-Fi network shared by the laptop and the Pico (a phone hotspot works)
+You need:
+- Raspberry Pi Pico W with MicroPython (I used 1.24)
+- Node.js 22.13 or newer (I used 24), because it includes node:sqlite
+- Python 3 with mpremote: `python3 -m pip install --user mpremote`
+- A 2.4 GHz Wi-Fi network that both the laptop and the Pico are on. A phone hotspot works.
 
-### 1. Backend and dashboard
+### 1. Start the backend and dashboard
+
 ```bash
 cd backend
 npm install
-npm run dev          # or: npm start
+npm run dev
 ```
-Open **http://localhost:3000** for the dashboard.
 
-### 2. Configure the Pico
+The dashboard is at http://localhost:3000
+
+### 2. Set up the Pico
+
 ```bash
 cp secrets.example.py secrets.py
 ```
-Fill in `secrets.py`:
+
+Fill in secrets.py:
+
 ```python
 SSID = "your-wifi"
 PASSWORD = "your-password"
@@ -178,56 +144,61 @@ THINGSPEAK_KEY = "your-thingspeak-write-key"
 DISCORD_WEBHOOK = "https://discord.com/api/webhooks/..."
 BACKEND_URL = "http://YOUR_LAPTOP_IP:3000/api/readings"
 ```
-Find your laptop's IP on macOS with `ipconfig getifaddr en0`.
+
+On a Mac you can find the laptop's IP with `ipconfig getifaddr en0`.
 
 ### 3. Upload to the Pico
+
 ```bash
 python3 -m mpremote cp main.py :main.py + cp st7735.py :st7735.py + cp secrets.py :secrets.py
 python3 -m mpremote reset
 ```
-The Pico now starts by itself whenever it gets power. To watch its output:
+
+After this the Pico starts the program by itself when it gets power. To see its output:
+
 ```bash
 python3 -m mpremote run main.py
 ```
 
-See **[HOW-TO-START.md](HOW-TO-START.md)** for the full checklist and troubleshooting.
-
----
+More details are in [HOW-TO-START.md](HOW-TO-START.md).
 
 ## REST API
 
 Base URL: `http://localhost:3000`
 
-| Method | Endpoint | Description | Success |
+| Method | Endpoint | What it does | Status |
 |---|---|---|---|
-| `GET` | `/api/health` | Server check | `200` |
-| `GET` | `/api/readings?limit=100` | All readings, newest first | `200` |
-| `GET` | `/api/readings/:id` | One reading | `200` / `404` |
-| `POST` | `/api/readings` | Add a reading | `201` |
-| `PUT` | `/api/readings/:id` | Replace a whole reading | `200` |
-| `PATCH` | `/api/readings/:id` | Change some fields | `200` |
-| `DELETE` | `/api/readings/:id` | Delete a reading | `204` |
+| GET | /api/health | Check that the server is running | 200 |
+| GET | /api/readings?limit=100 | All readings, newest first | 200 |
+| GET | /api/readings/:id | One reading | 200 / 404 |
+| POST | /api/readings | Add a reading | 201 |
+| PUT | /api/readings/:id | Replace a reading | 200 |
+| PATCH | /api/readings/:id | Change some fields of a reading | 200 |
+| DELETE | /api/readings/:id | Delete a reading | 204 |
 
-**Example: POST a reading**
+Example:
+
 ```bash
 curl -X POST http://localhost:3000/api/readings \
   -H "Content-Type: application/json" \
   -d '{"temperature": 22.4, "sound": 14, "motion": 1, "room": "living room"}'
 ```
+
+Response:
+
 ```json
 {"id": 716, "temperature": 22.4, "sound": 14, "motion": 1, "room": "living room", "created_at": "2026-12-02 10:30:00"}
 ```
 
-**Validation:** `temperature` and `sound` must be numbers, `motion` must be `0` or `1`, and `room` is optional text. Wrong data gets:
+temperature and sound have to be numbers, motion has to be 0 or 1, room is optional. If something is wrong the API returns 400:
+
 ```json
 {"errors": ["temperature must be a number", "sound is required", "motion must be 0 or 1"]}
 ```
 
----
-
 ## Database
 
-**SQLite**, stored in `backend/smartroom.db`. The table is created automatically when the server starts:
+The data is stored in `backend/smartroom.db`. The table is created when the server starts:
 
 ```sql
 CREATE TABLE IF NOT EXISTS readings (
@@ -236,86 +207,73 @@ CREATE TABLE IF NOT EXISTS readings (
   sound       REAL    NOT NULL,
   motion      INTEGER NOT NULL,
   room        TEXT    NOT NULL DEFAULT 'living room',
-  created_at  TEXT    NOT NULL DEFAULT (datetime('now'))   -- UTC
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 ```
 
----
+`created_at` is saved in UTC.
 
-## Real-time updates (WebSocket)
+## WebSocket
 
-The dashboard connects to **`ws://localhost:3000/ws`**. The backend sends a message after every change:
+The dashboard connects to `ws://localhost:3000/ws`. After every change the backend sends one of these messages:
 
-| Message | When |
+| Message | Sent after |
 |---|---|
-| `{"type": "reading:new", "data": {...}}` | After a POST |
-| `{"type": "reading:updated", "data": {...}}` | After a PUT or PATCH |
-| `{"type": "reading:deleted", "id": 5}` | After a DELETE |
+| `{"type": "reading:new", "data": {...}}` | POST |
+| `{"type": "reading:updated", "data": {...}}` | PUT or PATCH |
+| `{"type": "reading:deleted", "id": 5}` | DELETE |
 
-**Why a WebSocket?** With normal HTTP the browser would have to keep asking for new data. A WebSocket stays open, so the **server pushes** each reading the moment it arrives. If the connection drops, the dashboard reconnects automatically and reloads the history to fill the gap.
+I used a WebSocket so the dashboard doesn't have to keep asking the server for new data. The connection stays open and the server sends each reading as soon as it is saved. If the connection drops, the dashboard reconnects and loads the readings again.
 
----
+## Testing
 
-## Testing with Postman
+The Postman collection in `backend/Smart Room Backend/` has 9 requests with 18 tests:
 
-The collection in `backend/Smart Room Backend/` has **9 requests and 18 automatic tests**, covering every method plus error handling:
-
-| # | Request | Expects |
+| # | Request | Expected |
 |---|---|---|
-| 1 | GET health | `200`, status ok |
-| 2 | POST new reading | `201`, saves the new id |
-| 3 | GET all readings | `200`, a list |
-| 4 | GET one reading | `200`, right id |
-| 5 | PUT replace reading | `200`, all fields replaced |
-| 6 | PATCH temperature only | `200`, other fields kept |
-| 7 | DELETE reading | `204` |
-| 8 | GET deleted reading | `404` |
-| 9 | POST bad data | `400` with errors |
+| 1 | GET health | 200 |
+| 2 | POST new reading | 201, saves the id for the next requests |
+| 3 | GET all readings | 200, a list |
+| 4 | GET one reading | 200 |
+| 5 | PUT reading | 200, all fields replaced |
+| 6 | PATCH temperature | 200, other fields unchanged |
+| 7 | DELETE reading | 204 |
+| 8 | GET deleted reading | 404 |
+| 9 | POST bad data | 400 |
 
-Open the project folder in Postman (or import the collection), start the backend, then **Run collection**.
-
----
+Start the backend, open the collection in Postman and run it.
 
 ## Security
 
-- **SQL injection:** every query uses **parameterised statements** (`?` placeholders), so user input is always treated as data, never as SQL:
+- All SQL queries use `?` placeholders, so input is treated as data and not as SQL:
   ```js
   db.prepare("INSERT INTO readings (temperature, sound, motion, room) VALUES (?, ?, ?, ?)")
     .run(temperature, sound, motion, room);
   ```
-- **Input validation** on every write request.
-- **Secrets stay out of Git:** `secrets.py` (Wi-Fi, ThingSpeak key, Discord webhook) and the database are in `.gitignore`. Use `secrets.example.py` as the template.
-- **XSS:** room names are escaped before they are shown in the dashboard table.
+- POST, PUT and PATCH requests are validated.
+- secrets.py and the database file are in .gitignore. secrets.example.py shows which values are needed.
+- Room names are escaped before they are shown in the dashboard.
 
----
+## MicroPython and C++
 
-## Why MicroPython (and C++ next)
+I wrote the Pico code in MicroPython first because it is quick to test: there is no compile step, I could try out the sensors line by line in the REPL, and Wi-Fi and HTTP requests only need a few lines.
 
-The hardware was **prototyped in MicroPython**:
-- No compile step, so changes run within seconds.
-- The interactive REPL made it easy to test each sensor and find the right pins.
-- Wi-Fi, HTTPS and JSON take only a few lines with `network` and `urequests`.
+The next step is to rewrite the Pico code in C++ with the Pico SDK, which is faster and uses less memory. The backend and dashboard don't need to change for that, the C++ version just has to send the same JSON to `POST /api/readings`.
 
-The next step is a **C++ version** with the Raspberry Pi Pico SDK, for faster, more memory-efficient code with precise timing. The backend and dashboard stay the same: the C++ firmware only needs to send the same JSON to `POST /api/readings`.
+## Limitations
 
----
+- The backend runs on my laptop, so the Pico has to be on the same Wi-Fi.
+- There is no authentication on the API yet, and the Pico sends to the backend over HTTP, not HTTPS.
+- The temperature sensor is inside the chip, so it reads a bit higher than the room. `TEMP_OFFSET` in main.py can correct this.
+- The sound value is a relative level from 0 to 100, not decibels.
 
-## Known limitations
+## Next steps
 
-- The backend runs **locally**, so the Pico and the laptop must be on the same Wi-Fi.
-- The API has **no authentication** yet, and the Pico → backend link uses HTTP, not HTTPS.
-- The temperature comes from the **chip's own sensor**, which reads slightly above room temperature (`TEMP_OFFSET` in `main.py` corrects it).
-- Sound is a **relative level (0–100)**, not calibrated decibels.
-
-## Roadmap
-- [ ] Rewrite the Pico firmware in **C++** (Pico SDK)
-- [ ] Host the backend publicly (e.g. **Azure**) and the dashboard on **Netlify**
-- [ ] Add an **API key** for the Pico and HTTPS
-- [ ] Use the board's **DHT11** for room temperature and humidity
-- [ ] Settings and alert history in the dashboard
-
----
+- Rewrite the Pico code in C++
+- Host the backend online (for example Azure) and the dashboard on Netlify
+- Add an API key for the Pico and use HTTPS
+- Use the DHT11 on the board for room temperature and humidity
 
 ## Author
 
-**Abdul Zeeshan Mirza** · [GitHub @AbdulZeeshan688](https://github.com/AbdulZeeshan688)
+Abdul Zeeshan Mirza ([AbdulZeeshan688](https://github.com/AbdulZeeshan688))
