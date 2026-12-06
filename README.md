@@ -6,8 +6,13 @@ The Pico code is now written completely in C++ (see [pico-cpp/SmartRoom](pico-cp
 
 This project monitors a room with a Raspberry Pi Pico W. The Pico reads the temperature, motion and sound level, shows them on a small TFT screen and sends alerts to Discord. Every 10 seconds it posts the readings to my own Node.js backend, which stores them in SQLite and sends them over a WebSocket to a dashboard that updates live in the browser.
 
-Demo video: coming soon
-<!-- Replace the line above with:  Demo video: [Watch the demo](https://YOUR-VIDEO-LINK) -->
+## Demo video
+
+[![Watch the demo video on YouTube](https://img.youtube.com/vi/LU20ZRR3wb4/hqdefault.jpg)](https://youtu.be/LU20ZRR3wb4)
+
+[Watch the demo on YouTube](https://youtu.be/LU20ZRR3wb4)
+
+## Dashboard
 
 ![Smart Room dashboard](docs/dashboard.png)
 
