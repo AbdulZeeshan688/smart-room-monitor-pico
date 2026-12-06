@@ -1,6 +1,8 @@
-# Smart Room Monitor
+# Smart Room Monitor (Pico W in C++)
 
-Raspberry Pi Pico W, C++ (first prototype in MicroPython), Node.js, Express, SQLite and WebSocket.
+Raspberry Pi Pico W in C++, Node.js, Express, SQLite and WebSocket.
+
+The Pico code is now written completely in C++ (see [pico-cpp/SmartRoom](pico-cpp/SmartRoom)). I built the first prototype in MicroPython and then rewrote all of it in C++: sensors, TFT screen, Discord alerts, ThingSpeak, the web page on the Pico and sending data to the backend. The MicroPython version (main.py) is kept in the repository for comparison.
 
 This project monitors a room with a Raspberry Pi Pico W. The Pico reads the temperature, motion and sound level, shows them on a small TFT screen and sends alerts to Discord. Every 10 seconds it posts the readings to my own Node.js backend, which stores them in SQLite and sends them over a WebSocket to a dashboard that updates live in the browser.
 
