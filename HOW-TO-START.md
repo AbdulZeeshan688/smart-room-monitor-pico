@@ -25,16 +25,11 @@ Open **Terminal** (Cmd + Space → Terminal):
 ipconfig getifaddr en0
 ```
 - If it says **172.20.10.3**, go to step 4.
-- If it's a **different number**, put it in `secrets.py`:
-  ```python
-  BACKEND_URL = "http://NEW_NUMBER:3000/api/readings"
+- If it's a **different number**, put it in `pico-cpp/SmartRoom/secrets.h`:
+  ```cpp
+  #define BACKEND_URL      "http://NEW_NUMBER:3000/api/readings"
   ```
-  then plug in the Pico and upload it:
-  ```bash
-  cd ~/Desktop/"HOME APPLIANCES"
-  python3 -m mpremote cp secrets.py :secrets.py
-  python3 -m mpremote reset
-  ```
+  then compile and flash again (see **Pico C++ commands** below).
 
 ### 4. Start the backend + dashboard
 ```bash
@@ -72,7 +67,19 @@ Chrome: **http://localhost:3000**
 | http://localhost:3000/api/readings | All readings (JSON) |
 | http://172.20.10.2/ | The Pico's own small web page |
 
-## Pico commands (run in the `HOME APPLIANCES` folder)
+## Pico C++ commands (the Pico runs the C++ version)
+Run in the `pico-cpp` folder: `cd ~/Desktop/"HOME APPLIANCES"/pico-cpp`
+
+| Command | Does |
+|---|---|
+| `arduino-cli compile --fqbn rp2040:rp2040:rpipicow --output-dir build SmartRoom` | Compile main.cpp into `build/SmartRoom.ino.uf2` |
+| Hold **BOOTSEL**, plug in USB, then `cp build/SmartRoom.ino.uf2 /Volumes/RPI-RP2/` | Flash it (the Pico restarts by itself) |
+| `arduino-cli monitor -p /dev/cu.usbmodem*` | Watch the output (Ctrl + C to stop) |
+| `arduino-cli upload --fqbn rp2040:rp2040:rpipicow -p /dev/cu.usbmodem* --input-dir build` | Flash again without BOOTSEL (when C++ is already on it) |
+
+**Go back to MicroPython:** hold BOOTSEL, plug in, `cp build/micropython-pico-w-1.24.0.uf2 /Volumes/RPI-RP2/`, then upload the files with the commands below.
+
+## Pico MicroPython commands (prototype, run in the `HOME APPLIANCES` folder)
 | Command | Does |
 |---|---|
 | `python3 -m mpremote run main.py` | Run and watch the output (Ctrl + C to stop) |
@@ -100,7 +107,8 @@ Close other programs using the Pico (VS Code Pico extension, `screen`) before us
 | **address already in use** | Server already running elsewhere: `kill $(lsof -t -i:3000)` then `npm run dev` |
 | Pico screen says **WiFi offline** | Hotspot off or Maximise Compatibility off → step 1, then unplug/replug the Pico |
 | Dashboard banner **"No new data"** | Pico not sending: check the Mac address (step 3) and that the Mac is on the hotspot |
-| Pico prints **Backend failed** | Same as above: wrong address in `secrets.py`, or backend not running |
+| Pico prints **Backend status: -1** | Same as above: wrong address in `secrets.h`, or backend not running |
+| RPI-RP2 drive doesn't appear | Hold BOOTSEL **before** plugging in, and use a data USB cable |
 | Screen blank | TFT switch ON? |
 | `mpremote` says the port is in use | Close VS Code's Pico connection or the `screen` window |
 | Postman: **Could not send request** | Backend not running → step 4 |

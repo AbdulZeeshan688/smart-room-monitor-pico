@@ -1,6 +1,6 @@
 # Smart Room Monitor
 
-Raspberry Pi Pico W, MicroPython, Node.js, Express, SQLite and WebSocket.
+Raspberry Pi Pico W, C++ (first prototype in MicroPython), Node.js, Express, SQLite and WebSocket.
 
 This project monitors a room with a Raspberry Pi Pico W. The Pico reads the temperature, motion and sound level, shows them on a small TFT screen and sends alerts to Discord. Every 10 seconds it posts the readings to my own Node.js backend, which stores them in SQLite and sends them over a WebSocket to a dashboard that updates live in the browser.
 
@@ -43,8 +43,8 @@ Dark mode:
 
 ```mermaid
 flowchart LR
-    subgraph HW["Pico W (MicroPython)"]
-        S1["PIR motion, GP20"] --> P["main.py"]
+    subgraph HW["Pico W (C++)"]
+        S1["PIR motion, GP20"] --> P["main.cpp"]
         S2["Sound sensor, GP26"] --> P
         S3["Temperature, ADC 4"] --> P
         P --> TFT["TFT screen"]
@@ -75,7 +75,8 @@ flowchart LR
 
 | Part | Language | Libraries / tools | Runs on |
 |---|---|---|---|
-| Hardware | MicroPython | machine, network, urequests | Raspberry Pi Pico W |
+| Hardware | C++ | Arduino-Pico core (Pico SDK underneath), WiFi, HTTPClient, WebServer, Adafruit GFX | Raspberry Pi Pico W |
+| Hardware prototype | MicroPython | machine, network, urequests | Raspberry Pi Pico W |
 | Backend | JavaScript (Node.js 24) | Express 4, ws | Laptop, port 3000 |
 | Database | SQL | SQLite (node:sqlite, built into Node) | Laptop |
 | Frontend | HTML, CSS, JavaScript | Chart.js | Browser |
@@ -98,8 +99,13 @@ The Pico W sits on a Joy-IT RB-P-XPLR explorer board.
 
 ```
 .
-├── main.py                 Pico program: sensors, screen, alerts, sending data
-├── st7735.py               Driver for the TFT screen
+├── pico-cpp/SmartRoom/     Pico program in C++ (the final version)
+│   ├── main.cpp            Sensors, screen, alerts, sending data, web page
+│   ├── St7735.h / .cpp     Driver for the TFT screen
+│   ├── secrets.example.h   Template for secrets.h
+│   └── SmartRoom.ino       Empty file the Arduino build tool needs
+├── main.py                 First prototype in MicroPython (same logic)
+├── st7735.py               MicroPython driver for the TFT screen
 ├── secrets.example.py      Template for secrets.py
 ├── backend/
 │   ├── server.js           Express API, WebSocket, serves the dashboard
@@ -114,7 +120,8 @@ The Pico W sits on a Joy-IT RB-P-XPLR explorer board.
 ## Getting started
 
 You need:
-- Raspberry Pi Pico W with MicroPython (I used 1.24)
+- Raspberry Pi Pico W
+- arduino-cli with the Arduino-Pico core (for the C++ version), or MicroPython 1.24 (for the prototype)
 - Node.js 22.13 or newer (I used 24), because it includes node:sqlite
 - Python 3 with mpremote: `python3 -m pip install --user mpremote`
 - A 2.4 GHz Wi-Fi network that both the laptop and the Pico are on. A phone hotspot works.
@@ -129,27 +136,56 @@ npm run dev
 
 The dashboard is at http://localhost:3000
 
-### 2. Set up the Pico
+### 2. Build and flash the C++ version
+
+Install the tools once:
 
 ```bash
-cp secrets.example.py secrets.py
+brew install arduino-cli
+arduino-cli config init
+arduino-cli config add board_manager.additional_urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+arduino-cli core update-index
+arduino-cli core install rp2040:rp2040
+arduino-cli lib install "Adafruit GFX Library"
 ```
 
-Fill in secrets.py:
+Copy the secrets template and fill it in:
 
-```python
-SSID = "your-wifi"
-PASSWORD = "your-password"
-THINGSPEAK_KEY = "your-thingspeak-write-key"
-DISCORD_WEBHOOK = "https://discord.com/api/webhooks/..."
-BACKEND_URL = "http://YOUR_LAPTOP_IP:3000/api/readings"
+```bash
+cp pico-cpp/SmartRoom/secrets.example.h pico-cpp/SmartRoom/secrets.h
+```
+
+```cpp
+#define WIFI_SSID        "your-wifi"
+#define WIFI_PASSWORD    "your-password"
+#define THINGSPEAK_KEY   "your-thingspeak-write-key"
+#define DISCORD_WEBHOOK  "https://discord.com/api/webhooks/..."
+#define BACKEND_URL      "http://YOUR_LAPTOP_IP:3000/api/readings"
 ```
 
 On a Mac you can find the laptop's IP with `ipconfig getifaddr en0`.
 
-### 3. Upload to the Pico
+Compile:
 
 ```bash
+cd pico-cpp
+arduino-cli compile --fqbn rp2040:rp2040:rpipicow --output-dir build SmartRoom
+```
+
+Flash: hold the BOOTSEL button on the Pico while plugging in the USB cable. It shows up as a drive called RPI-RP2. Then:
+
+```bash
+cp build/SmartRoom.ino.uf2 /Volumes/RPI-RP2/
+```
+
+The Pico restarts and runs the C++ program. To see its output: `arduino-cli monitor -p /dev/cu.usbmodem*` (or the Serial Monitor in the Arduino IDE).
+
+### 3. Or run the MicroPython prototype
+
+Flash MicroPython 1.24 the same way (copy its .uf2 to RPI-RP2), then:
+
+```bash
+cp secrets.example.py secrets.py    # and fill it in like secrets.h above
 python3 -m mpremote cp main.py :main.py + cp st7735.py :st7735.py + cp secrets.py :secrets.py
 python3 -m mpremote reset
 ```
@@ -251,25 +287,34 @@ Start the backend, open the collection in Postman and run it.
     .run(temperature, sound, motion, room);
   ```
 - POST, PUT and PATCH requests are validated.
-- secrets.py and the database file are in .gitignore. secrets.example.py shows which values are needed.
+- secrets.h, secrets.py and the database file are in .gitignore. The example files show which values are needed.
 - Room names are escaped before they are shown in the dashboard.
 
 ## MicroPython and C++
 
 I wrote the Pico code in MicroPython first because it is quick to test: there is no compile step, I could try out the sensors line by line in the REPL, and Wi-Fi and HTTP requests only need a few lines.
 
-The next step is to rewrite the Pico code in C++ with the Pico SDK, which is faster and uses less memory. The backend and dashboard don't need to change for that, the C++ version just has to send the same JSON to `POST /api/readings`.
+After the prototype worked I rewrote it in C++ (pico-cpp/SmartRoom). It uses the Arduino-Pico core, which is built on the official Pico SDK and gives ready classes for Wi-Fi, HTTP and a web server. The logic is the same as in main.py: the same settings, pins, limits, cooldowns, Discord messages and screen layout.
+
+What changed in C++:
+- The S dictionary became a `struct State`
+- The TFT driver is a class `Tft` that extends `GFXcanvas16` from Adafruit GFX, the init commands are the same as in st7735.py
+- urequests became `HTTPClient` (with `WiFiClientSecure` for the HTTPS calls to Discord and ThingSpeak)
+- The socket web server became `WebServer` with one handler per page (/, /set, /data)
+- Finnish time uses a TZ rule (`EET-2EEST,M3.5.0/3,M10.5.0/4`) instead of calculating the summer time by hand
+- The program is compiled to a .uf2 file and runs without an interpreter, so it starts faster and uses less memory
+
+The backend and dashboard did not change. The C++ version sends the same JSON to `POST /api/readings`.
 
 ## Limitations
 
 - The backend runs on my laptop, so the Pico has to be on the same Wi-Fi.
 - There is no authentication on the API yet, and the Pico sends to the backend over HTTP, not HTTPS.
-- The temperature sensor is inside the chip, so it reads a bit higher than the room. `TEMP_OFFSET` in main.py can correct this.
+- The temperature sensor is inside the chip, so it reads a bit higher than the room. `TEMP_OFFSET` in main.cpp (or main.py) can correct this.
 - The sound value is a relative level from 0 to 100, not decibels.
 
 ## Next steps
 
-- Rewrite the Pico code in C++
 - Host the backend online (for example Azure) and the dashboard on Netlify
 - Add an API key for the Pico and use HTTPS
 - Use the DHT11 on the board for room temperature and humidity

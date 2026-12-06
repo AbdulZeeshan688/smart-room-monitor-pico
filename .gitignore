@@ -21,3 +21,7 @@ helloworld
 # Node.js backend
 backend/node_modules/
 backend/*.db
+
+# C++ version: private settings
+pico-cpp/SmartRoom/secrets.h
+pico-cpp/build/
