@@ -3,104 +3,143 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Smart Room Dashboard</title>
+  <title>Smart Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+  <aside class="side">
+    <a class="logo" href="#top" aria-label="Smart Room">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.2 12 4l8 6.2V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>
+      <span>Smart Room</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#now" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg><span>Overview</span></a>
+      <a href="#trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 6-8 3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Trends</span></a>
+      <a href="#activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.5L4.5 15h15L18 12.5V9a6 6 0 0 0-6-6zM10 18a2 2 0 0 0 4 0z"/></svg><span>Activity</span></a>
+      <a href="#readings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h16v3H4z"/></svg><span>Readings</span></a>
+    </nav>
+    <div class="device">
+      <span id="device-dot" class="device-dot"></span>
       <div>
-        <h1>Smart Room</h1>
-        <p class="sub">Live sensor data from the Raspberry Pi Pico W</p>
+        <strong>Pico W</strong>
+        <span id="device-text">Checking…</span>
       </div>
     </div>
-    <div class="topbar-right">
-      <span id="conn" class="pill pill-wait" role="status"><span class="dot"></span><span id="conn-text">Connecting…</span></span>
-      <span class="updated">Last reading <strong id="last-time">–</strong></span>
-    </div>
-  </header>
+  </aside>
 
-  <main>
-    <div id="stale" class="banner" hidden>
-      <span class="banner-icon" aria-hidden="true">!</span>
+  <main id="top">
+    <header class="head">
+      <div>
+        <p class="greet" id="greet">Hello</p>
+        <h1>Living room</h1>
+      </div>
+      <div class="head-right">
+        <span class="clock" id="clock"></span>
+        <span id="conn" class="conn conn-wait"><span class="conn-dot"></span><span id="conn-text">Connecting</span></span>
+      </div>
+    </header>
+
+    <div id="stale" class="notice" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20zM11 9h2v6h-2zm0 8h2v2h-2z"/></svg>
       <span id="stale-text">No new data from the Pico.</span>
     </div>
 
-    <section class="tiles" aria-label="Current values">
-      <article class="tile">
-        <h2>Temperature</h2>
-        <div class="hero"><span id="t-temp">–</span><span class="unit">°C</span></div>
-        <div class="tile-foot">
-          <span id="s-temp" class="status"></span>
-          <span class="muted" id="t-temp-range"></span>
+    <section id="now" class="now" aria-label="Right now">
+      <article class="panel dial-panel">
+        <div class="panel-top">
+          <h2>Temperature</h2>
+          <span id="s-temp" class="badge"></span>
         </div>
+        <div class="dial">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="dial-track" cx="100" cy="100" r="80" pathLength="100"/>
+            <circle id="dial-value" class="dial-value" cx="100" cy="100" r="80" pathLength="100"/>
+            <line id="dial-limit" class="dial-limit" x1="100" y1="6" x2="100" y2="34"/>
+          </svg>
+          <div class="dial-center">
+            <span class="dial-num"><span id="t-temp">–</span><small>°C</small></span>
+            <span class="dial-sub" id="t-temp-range"></span>
+          </div>
+        </div>
+        <p class="dial-foot">The mark on the ring is the alert limit, <strong id="t-temp-limit"></strong></p>
       </article>
 
-      <article class="tile">
-        <h2>Sound level</h2>
-        <div class="hero"><span id="t-sound">–</span><span class="unit">/ 100</span></div>
-        <div class="meter" aria-hidden="true"><div id="m-sound" class="meter-fill"></div><div id="m-limit" class="meter-limit"></div></div>
-        <div class="tile-foot">
-          <span id="s-sound" class="status"></span>
-          <span class="muted">limit <span id="t-sound-limit"></span></span>
+      <article class="panel">
+        <div class="panel-top">
+          <h2>Sound level</h2>
+          <span id="s-sound" class="badge"></span>
         </div>
+        <p class="big"><span id="t-sound">–</span><small>/100</small></p>
+        <div class="level push" aria-hidden="true">
+          <div class="level-fill" id="level-fill"></div>
+          <div class="level-limit" id="level-limit"></div>
+        </div>
+        <p class="hint">The line marks the alarm limit (<span id="t-sound-limit"></span>). Loudest in the last hour: <strong id="t-sound-max">–</strong></p>
       </article>
 
-      <article class="tile">
-        <h2>Motion</h2>
-        <div class="hero hero-word" id="t-motion">–</div>
-        <div class="tile-foot">
-          <span id="s-motion" class="status"></span>
-          <span class="muted" id="t-motion-count"></span>
+      <article class="panel">
+        <div class="panel-top">
+          <h2>Motion</h2>
+          <span id="s-motion" class="badge"></span>
         </div>
-      </article>
-
-      <article class="tile">
-        <h2>Readings</h2>
-        <div class="hero"><span id="t-count">–</span></div>
-        <div class="tile-foot">
-          <span class="muted" id="t-room">–</span>
-          <span class="muted">Pico sends every 10 s</span>
-        </div>
+        <p class="big word" id="t-motion">–</p>
+        <p class="hint" id="t-motion-last"></p>
+        <div class="dots push" id="motion-dots" aria-label="Motion in the last 30 readings"></div>
+        <p class="hint small">Last 30 readings, newest on the right</p>
       </article>
     </section>
 
-    <div class="filters" role="group" aria-label="Time range">
-      <span class="filters-label">Show</span>
-      <button data-range="900" aria-pressed="false">15 min</button>
-      <button data-range="3600" aria-pressed="true">1 hour</button>
-      <button data-range="21600" aria-pressed="false">6 hours</button>
-      <button data-range="0" aria-pressed="false">All</button>
-    </div>
-
-    <section class="charts">
-      <article class="card">
-        <header class="card-head"><h2>Temperature over time</h2><span class="muted">°C</span></header>
-        <div class="chart-box"><canvas id="c-temp" aria-label="Temperature over time"></canvas></div>
-      </article>
-      <article class="card">
-        <header class="card-head"><h2>Sound level over time</h2><span class="muted">0–100, dashed line = alarm limit</span></header>
-        <div class="chart-box"><canvas id="c-sound" aria-label="Sound level over time"></canvas></div>
-      </article>
-      <article class="card card-wide">
-        <header class="card-head"><h2>Motion timeline</h2><span class="muted">each bar = motion seen in that reading</span></header>
-        <div class="chart-box chart-short"><canvas id="c-motion" aria-label="Motion timeline"></canvas></div>
-      </article>
-    </section>
-
-    <section class="card">
-      <header class="card-head"><h2>Latest readings</h2><span class="muted">from the SQLite database</span></header>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>#</th><th>Time</th><th class="num">Temp °C</th><th class="num">Sound</th><th>Motion</th><th>Room</th></tr></thead>
-          <tbody id="rows"><tr><td colspan="6" class="empty">Waiting for data…</td></tr></tbody>
-        </table>
+    <section id="trends" class="block">
+      <div class="block-head">
+        <h2>Trends</h2>
+        <div class="range" role="group" aria-label="Time range">
+          <button data-range="900" aria-pressed="false">15 min</button>
+          <button data-range="3600" aria-pressed="true">1 hour</button>
+          <button data-range="21600" aria-pressed="false">6 hours</button>
+          <button data-range="0" aria-pressed="false">All</button>
+        </div>
+      </div>
+      <div class="charts">
+        <article class="panel chart-panel">
+          <h3>Temperature <span class="unit">°C</span></h3>
+          <div class="chart-box"><canvas id="c-temp" aria-label="Temperature over time"></canvas></div>
+        </article>
+        <article class="panel chart-panel">
+          <h3>Sound level <span class="unit">dashed line is the alarm limit</span></h3>
+          <div class="chart-box"><canvas id="c-sound" aria-label="Sound level over time"></canvas></div>
+        </article>
+        <article class="panel chart-panel wide">
+          <h3>Movement</h3>
+          <div class="chart-box short"><canvas id="c-motion" aria-label="Movement timeline"></canvas></div>
+        </article>
       </div>
     </section>
-  </main>
 
-  <footer class="foot">Pico W → POST /api/readings → Express + SQLite → WebSocket → this dashboard</footer>
+    <section class="block split">
+      <article id="activity" class="panel">
+        <h2 class="panel-title">Recent activity</h2>
+        <ol class="feed" id="feed"><li class="empty">Nothing has happened yet.</li></ol>
+      </article>
+
+      <article id="readings" class="panel">
+        <div class="panel-top">
+          <h2 class="panel-title">Latest readings</h2>
+          <span class="hint" id="t-count"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th class="num">Temp</th><th class="num">Sound</th><th>Motion</th></tr></thead>
+            <tbody id="rows"><tr><td colspan="4" class="empty">Waiting for the first reading.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <footer class="foot">Data from the Raspberry Pi Pico W, saved in SQLite and updated live over a WebSocket.</footer>
+  </main>
 
   <script src="/vendor/chart.umd.min.js"></script>
   <script src="app.js"></script>

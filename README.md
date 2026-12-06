@@ -7,7 +7,7 @@ This project monitors a room with a Raspberry Pi Pico W. The Pico reads the temp
 Demo video: coming soon
 <!-- Replace the line above with:  Demo video: [Watch the demo](https://YOUR-VIDEO-LINK) -->
 
-![Smart Room dashboard](docs/dashboard-light.png)
+![Smart Room dashboard](docs/dashboard.png)
 
 ## Features
 
@@ -28,16 +28,13 @@ Backend:
 - WebSocket that sends every new or changed reading to the dashboard
 
 Dashboard:
-- Current temperature, sound level, motion and number of readings
+- Temperature dial with the alert limit, sound level bar and motion status
 - Charts for temperature and sound, and a motion timeline
 - Time range filter (15 min, 1 hour, 6 hours, all)
+- Recent activity list (movement, loud sound, too hot, Pico back online)
 - Table with the latest readings
-- Warning when the Pico has stopped sending data
-- Light and dark mode, also works on a phone
-
-Dark mode:
-
-![Dashboard in dark mode](docs/dashboard-dark.png)
+- Shows when the Pico has stopped sending data
+- Clean white layout with a sidebar, also works on a phone
 
 ## How it works
 
